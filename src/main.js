@@ -96,11 +96,8 @@ registerTool({
   action: '开始转换',
   handler: async (files, opts) => {
     const outDir = await getOutputDir('PDF_ToImage');
-    const result = await tauriInvoke('pdf_to_images', {
-      inputPath: files[0].path, outputDir: outDir,
-      format: (opts[0] || 'PNG').toLowerCase(), scale: parseInt(opts[1]) || 2
-    });
-    return { output: outDir, files: result?.files || [] };
+    // PDF转图像需要多步骤session流程，暂不支持
+    throw new Error('PDF 转图像暂不支持，需要后端 session 工作流');
   }
 });
 
@@ -129,11 +126,14 @@ registerTool({
   action: '开始加密',
   handler: async (files, opts) => {
     if (!opts[0]) throw new Error('请输入密码');
-    const result = await tauriInvoke('encrypt_pdf', {
-      inputPath: files[0].path, password: opts[0],
-      outputDir: await getOutputDir('PDF_Encrypt')
-    });
-    return { output: result?.outputPath || '' };
+    const bytes = await readFileBytes(files[0].path);
+    const { PDFDocument } = await import('pdf-lib');
+    const { PDFEmbeddedFont } = await import('pdf-lib-plus-encrypt');
+    const doc = await PDFDocument.load(bytes);
+    const outBytes = await doc.save({ userPassword: opts[0], ownerPassword: opts[0] });
+    const outPath = await getOutputPath('PDF_Encrypt', files[0].name.replace('.pdf', '_encrypted.pdf'));
+    await writeFileBytes(outPath, outBytes);
+    return { output: outPath };
   }
 });
 
@@ -190,7 +190,7 @@ registerTool({
   action: '开始转换',
   handler: async (files) => {
     const outDir = await getOutputDir('PPT_ToPDF');
-    const result = await tauriInvoke('ppt_to_pdf', { inputPath: files[0].path, outputDir: outDir });
+    const result = await tauriInvoke('convert_ppt_to_pdf', { inputPath: files[0].path, outputDir: outDir });
     return { output: result?.outputPath || outDir };
   }
 });
@@ -201,11 +201,7 @@ registerTool({
   options: [{ type: 'select', label: '输出格式', values: ['PNG', 'JPG'], default: 'PNG' }],
   action: '开始转换',
   handler: async (files, opts) => {
-    const outDir = await getOutputDir('PPT_ToImage');
-    const result = await tauriInvoke('ppt_to_images', {
-      inputPath: files[0].path, outputDir: outDir, format: (opts[0] || 'png').toLowerCase()
-    });
-    return { output: outDir, files: result?.files || [] };
+    throw new Error('PPT 转图片暂不支持，需要后端支持');
   }
 });
 
@@ -215,9 +211,7 @@ registerTool({
   options: [],
   action: '提取图片',
   handler: async (files) => {
-    const outDir = await getOutputDir('PPT_Images');
-    const result = await tauriInvoke('ppt_extract_images', { inputPath: files[0].path, outputDir: outDir });
-    return { output: outDir, files: result?.files || [] };
+    throw new Error('PPT 图片提取暂不支持，需要后端支持');
   }
 });
 
@@ -227,8 +221,7 @@ registerTool({
   options: [{ type: 'select', label: '输出格式', values: ['TXT', 'Markdown'], default: 'TXT' }],
   action: '提取文本',
   handler: async (files) => {
-    const result = await tauriInvoke('ppt_extract_text', { inputPath: files[0].path });
-    return { text: result?.text || '' };
+    throw new Error('PPT 文本提取暂不支持，需要后端支持');
   }
 });
 
@@ -238,11 +231,7 @@ registerTool({
   options: [{ type: 'select', label: '压缩等级', values: ['low', 'medium', 'high'], default: 'medium' }],
   action: '开始压缩',
   handler: async (files, opts) => {
-    const outDir = await getOutputDir('PPT_Compress');
-    const result = await tauriInvoke('ppt_compress', {
-      inputPath: files[0].path, level: opts[0] || 'medium', outputDir: outDir
-    });
-    return { output: result?.outputPath || outDir };
+    throw new Error('PPT 压缩暂不支持，需要后端支持');
   }
 });
 
@@ -270,7 +259,7 @@ registerTool({
   action: '开始转换',
   handler: async (files, opts) => {
     const outDir = await getOutputDir('Image_Convert');
-    const result = await tauriInvoke('image_batch_convert', {
+    const result = await tauriInvoke('convert_image_batch', {
       inputPaths: files.map(f => f.path), outputDir: outDir, format: (opts[0] || 'png').toLowerCase()
     });
     return { output: outDir, files: result?.files || [] };
@@ -284,7 +273,7 @@ registerTool({
   action: '开始压缩',
   handler: async (files, opts) => {
     const outDir = await getOutputDir('Image_Compress');
-    const result = await tauriInvoke('image_batch_compress', {
+    const result = await tauriInvoke('compress_image_batch', {
       inputPaths: files.map(f => f.path), outputDir: outDir, quality: opts[0] || 'medium'
     });
     return { output: outDir, files: result?.files || [] };
@@ -297,11 +286,7 @@ registerTool({
   options: [{ type: 'select', label: '方向', values: ['vertical', 'horizontal'], default: 'vertical' }],
   action: '开始拼接',
   handler: async (files, opts) => {
-    const result = await tauriInvoke('image_stitch', {
-      inputPaths: files.map(f => f.path), outputDir: await getOutputDir('Image_Stitch'),
-      direction: opts[0] || 'vertical'
-    });
-    return { output: result?.outputPath || '' };
+    throw new Error('长图拼接暂不支持，需要后端 session 工作流');
   }
 });
 
@@ -311,9 +296,7 @@ registerTool({
   options: [],
   action: '生成图标',
   handler: async (files) => {
-    const outDir = await getOutputDir('Icon_Gen');
-    const result = await tauriInvoke('icon_generate', { inputPath: files[0].path, outputDir: outDir });
-    return { output: outDir, files: result?.files || [] };
+    throw new Error('图标生成暂不支持，需要后端 session 工作流');
   }
 });
 
@@ -323,8 +306,7 @@ registerTool({
   options: [],
   action: '提取配色',
   handler: async (files) => {
-    const result = await tauriInvoke('extract_colors', { inputPath: files[0].path });
-    return { text: JSON.stringify(result?.palette || [], null, 2) };
+    throw new Error('配色提取暂不支持，需要后端支持');
   }
 });
 
@@ -336,7 +318,7 @@ registerTool({
   action: '开始转换',
   handler: async (files, opts) => {
     const outDir = await getOutputDir('Audio_Convert');
-    const result = await tauriInvoke('audio_batch_convert', {
+    const result = await tauriInvoke('convert_audio_batch', {
       inputPaths: files.map(f => f.path), outputDir: outDir, format: opts[0] || 'MP3'
     });
     return { output: outDir, files: result?.files || [] };
@@ -349,8 +331,7 @@ registerTool({
   options: [],
   action: '分析 BPM',
   handler: async (files) => {
-    const result = await tauriInvoke('detect_bpm', { inputPath: files[0].path });
-    return { text: `BPM: ${result?.bpm || '未知'}` };
+    throw new Error('BPM 节拍测速暂不支持，需要后端支持');
   }
 });
 
@@ -378,7 +359,7 @@ registerTool({
   action: '开始剪辑',
   handler: async (files, opts) => {
     const outDir = await getOutputDir('Audio_Clip');
-    const result = await tauriInvoke('clip_audio', {
+    const result = await tauriInvoke('trim_audio', {
       inputPath: files[0].path, outputDir: outDir,
       startTime: parseFloat(opts[0]) || 0, endTime: opts[1] ? parseFloat(opts[1]) : undefined
     });
@@ -394,7 +375,7 @@ registerTool({
   action: '开始转换',
   handler: async (files, opts) => {
     const outDir = await getOutputDir('Video_Convert');
-    const result = await tauriInvoke('video_batch_convert', {
+    const result = await tauriInvoke('convert_video_batch', {
       inputPaths: files.map(f => f.path), outputDir: outDir, format: opts[0] || 'MP4'
     });
     return { output: outDir, files: result?.files || [] };
@@ -408,7 +389,7 @@ registerTool({
   action: '截取帧',
   handler: async (files, opts) => {
     const outDir = await getOutputDir('Video_Frame');
-    const result = await tauriInvoke('video_frame', {
+    const result = await tauriInvoke('extract_video_frame', {
       inputPath: files[0].path, outputDir: outDir, timestamp: opts[0] || '00:00:00'
     });
     return { output: result?.outputPath || outDir };
@@ -425,7 +406,7 @@ registerTool({
   action: '生成 GIF',
   handler: async (files, opts) => {
     const outDir = await getOutputDir('Video_Gif');
-    const result = await tauriInvoke('video_to_gif', {
+    const result = await tauriInvoke('extract_video_gif', {
       inputPath: files[0].path, outputDir: outDir,
       startTime: parseFloat(opts[0]) || 0, duration: parseFloat(opts[1]) || 5
     });
@@ -599,13 +580,13 @@ registerTool({ id: 'ai-doc', name: 'AI 文档生成', category: 'aiTools', input
 registerTool({ id: 'ai-table', name: 'AI 表格生成', category: 'aiTools', inputs: [{ type: 'text', label: '输入表格描述' }], options: [], action: '生成表格', handler: async () => ({ text: '需要配置 AI 密钥。请在设置中配置。' }) });
 
 // ====== 硬件工具 ======
-registerTool({ id: 'hw-overview', name: '整机概览', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('hardware_overview')) }) });
-registerTool({ id: 'hw-cpu', name: 'CPU 与内存', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('inspect_cpu_memory')) }) });
-registerTool({ id: 'hw-gpu', name: 'GPU 与显示器', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('inspect_gpu_display')) }) });
-registerTool({ id: 'hw-mainboard', name: '主板与固件', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('inspect_mainboard_firmware')) }) });
-registerTool({ id: 'hw-storage', name: '存储健康', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('inspect_storage_health')) }) });
-registerTool({ id: 'hw-network', name: '网络设备', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('inspect_network_devices')) }) });
-registerTool({ id: 'hw-power', name: '电源传感器', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('inspect_power_sensors')) }) });
+registerTool({ id: 'hw-overview', name: '整机概览', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('get_hardware_overview')) }) });
+registerTool({ id: 'hw-cpu', name: 'CPU 与内存', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('get_cpu_memory_info')) }) });
+registerTool({ id: 'hw-gpu', name: 'GPU 与显示器', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('get_gpu_display_info')) }) });
+registerTool({ id: 'hw-mainboard', name: '主板与固件', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('get_mainboard_firmware_info')) }) });
+registerTool({ id: 'hw-storage', name: '存储健康', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('get_storage_health_info')) }) });
+registerTool({ id: 'hw-network', name: '网络设备', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('get_network_devices_info')) }) });
+registerTool({ id: 'hw-power', name: '电源传感器', category: 'hardware', inputs: [{ type: 'none' }], options: [], action: '读取信息', handler: async () => ({ text: formatHw(await tauriInvoke('get_power_sensors_info')) }) });
 
 // ============================================
 // 工具函数
